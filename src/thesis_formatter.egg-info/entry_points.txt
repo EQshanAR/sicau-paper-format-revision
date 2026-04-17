@@ -1,0 +1,2 @@
+[console_scripts]
+thesis-formatter = thesis_formatter.main:main

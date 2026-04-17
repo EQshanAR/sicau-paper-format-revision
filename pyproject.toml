@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thesis-formatter"
+version = "0.1.0"
+description = "Windows desktop MVP for thesis formatting normalization."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "PySide6>=6.7",
+  "python-docx>=1.1.2",
+  "pywin32>=306; platform_system == 'Windows'",
+  "pypdf>=5.0.0",
+  "pdf2image>=1.17.0",
+  "Pillow>=10.0.0",
+  "pytesseract>=0.3.10",
+  "openai>=1.40.0",
+  "markdown>=3.7",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.3"]
+
+[project.scripts]
+thesis-formatter = "thesis_formatter.main:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
