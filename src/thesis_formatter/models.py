@@ -6,64 +6,44 @@ from pathlib import Path
 from typing import Any
 import uuid
 
+from thesis_formatter.school_guideline_rules import (
+    default_style as guideline_default_style,
+    guideline_blind_review_rules,
+    guideline_body_styles,
+    guideline_caption_rules,
+    guideline_citation_rules,
+    guideline_content_rules,
+    guideline_default_payload,
+    guideline_equation_rules,
+    guideline_headers_footers,
+    guideline_page_regimes,
+    guideline_page_setup,
+    guideline_reference_rules,
+    guideline_section_breaks,
+    guideline_section_order,
+    guideline_title_styles,
+    guideline_toc_rules,
+)
+
 
 def utc_now_iso() -> str:
     return datetime.now(UTC).replace(microsecond=0).isoformat().replace("+00:00", "Z")
 
 
 def default_style(font_name: str = "宋体", font_size_pt: float = 12.0) -> dict[str, Any]:
-    return {
-        "font_name": font_name,
-        "font_size_pt": font_size_pt,
-        "bold": False,
-        "italic": False,
-        "alignment": "justify",
-        "line_spacing": 1.5,
-        "space_before_pt": 0.0,
-        "space_after_pt": 0.0,
-        "first_line_chars": 2.0,
-    }
+    return guideline_default_style(font_name=font_name, font_size_pt=font_size_pt)
 
 
 def default_section_order() -> list[str]:
-    return [
-        "封面",
-        "学位论文答辩委员会名单",
-        "中文题名页",
-        "英文题名页",
-        "独创性及使用授权声明",
-        "其他特别备注",
-        "目录",
-        "中文摘要",
-        "英文摘要",
-        "符号说明",
-        "论文正文",
-        "参考文献",
-        "致谢",
-        "附录",
-        "作者简历",
-    ]
+    return guideline_section_order()
 
 
 def default_page_regimes() -> dict[str, dict[str, Any]]:
-    return {
-        "front-matter": {"start_section": "中文题名页", "number_format": "none", "header_mode": "none"},
-        "toc": {"start_section": "目录", "number_format": "lower-roman", "header_mode": "section-title"},
-        "abstract": {"start_section": "中文摘要", "number_format": "upper-roman", "header_mode": "section-title"},
-        "body": {"start_section": "论文正文", "number_format": "arabic", "header_mode": "thesis-title"},
-    }
+    return guideline_page_regimes()
 
 
 def default_blind_review_rules() -> dict[str, Any]:
-    return {
-        "mode": "anonymize-only",
-        "remove_comments": True,
-        "remove_revisions": True,
-        "clear_document_properties": True,
-        "cover_fields": ["姓名", "学号", "指导教师", "校外导师", "院所名称", "培养单位"],
-        "title_page_fields": ["姓名", "学号", "指导教师", "校外导师", "培养单位"],
-        "high_risk_sections": ["学位论文答辩委员会名单", "独创性及使用授权声明", "致谢", "作者简历"],
-    }
+    return guideline_blind_review_rules()
 
 
 @dataclass
@@ -77,121 +57,19 @@ class FormattingSpec:
             "normalize_heading_numbers": True,
         }
     )
-    page_setup: dict[str, Any] = field(
-        default_factory=lambda: {
-            "paper_size": "A4",
-            "margins_cm": {"top": 2.5, "bottom": 2.5, "left": 3.0, "right": 3.0},
-            "header_distance_cm": 1.5,
-            "footer_distance_cm": 1.5,
-            "gutter_cm": 0.0,
-        }
-    )
-    section_breaks: dict[str, Any] = field(
-        default_factory=lambda: {"front_matter": True, "body": True, "back_matter": True}
-    )
+    content_rules: dict[str, Any] = field(default_factory=guideline_content_rules)
+    page_setup: dict[str, Any] = field(default_factory=guideline_page_setup)
+    section_breaks: dict[str, Any] = field(default_factory=guideline_section_breaks)
     page_regimes: dict[str, dict[str, Any]] = field(default_factory=default_page_regimes)
     blind_review_rules: dict[str, Any] = field(default_factory=default_blind_review_rules)
-    title_styles: dict[str, Any] = field(
-        default_factory=lambda: {
-            "heading_1": {
-                **default_style(font_name="黑体", font_size_pt=16.0),
-                "bold": True,
-                "alignment": "center",
-                "line_spacing": 1.0,
-                "space_after_pt": 18.0,
-                "first_line_chars": 0.0,
-            },
-            "heading_2": {
-                **default_style(font_name="黑体", font_size_pt=15.0),
-                "bold": True,
-                "alignment": "left",
-                "line_spacing": 20.0,
-                "space_before_pt": 12.0,
-                "space_after_pt": 6.0,
-                "first_line_chars": 0.0,
-            },
-            "heading_3": {
-                **default_style(font_name="黑体", font_size_pt=14.0),
-                "bold": True,
-                "alignment": "left",
-                "line_spacing": 20.0,
-                "space_before_pt": 12.0,
-                "space_after_pt": 6.0,
-                "first_line_chars": 0.0,
-            },
-        }
-    )
-    body_styles: dict[str, Any] = field(
-        default_factory=lambda: {
-            "body": default_style(font_name="宋体", font_size_pt=12.0),
-            "abstract": {
-                **default_style(font_name="宋体", font_size_pt=12.0),
-                "alignment": "justify",
-                "line_spacing": 20.0,
-                "first_line_chars": 2.0,
-            },
-            "english_abstract": {
-                **default_style(font_name="Times New Roman", font_size_pt=12.0),
-                "alignment": "justify",
-                "line_spacing": 20.0,
-                "first_line_chars": 2.0,
-            },
-        }
-    )
-    captions: dict[str, Any] = field(
-        default_factory=lambda: {
-            "figure": {
-                **default_style(font_name="宋体", font_size_pt=10.5),
-                "bold": True,
-                "alignment": "center",
-                "line_spacing": 1.25,
-                "first_line_chars": 0.0,
-            },
-            "table": {
-                **default_style(font_name="宋体", font_size_pt=10.5),
-                "bold": True,
-                "alignment": "center",
-                "line_spacing": 1.25,
-                "first_line_chars": 0.0,
-            },
-        }
-    )
-    equations: dict[str, Any] = field(
-        default_factory=lambda: {
-            "alignment": "center",
-            "number_alignment": "right",
-            "font_name": "Cambria Math",
-            "font_size_pt": 12.0,
-        }
-    )
-    headers_footers: dict[str, Any] = field(
-        default_factory=lambda: {
-            "different_first_page": True,
-            "odd_even_different": True,
-            "header_font_name": "宋体",
-            "header_font_size_pt": 10.5,
-            "page_number": {"enabled": True, "position": "footer", "alignment": "outer"},
-        }
-    )
-    toc: dict[str, Any] = field(
-        default_factory=lambda: {
-            "enabled": True,
-            "levels": 3,
-            "title_style": {"font_name": "黑体", "font_size_pt": 16.0, "alignment": "center"},
-        }
-    )
-    citations: dict[str, Any] = field(
-        default_factory=lambda: {"preserve_fields": True, "source_manager": "word-compatible"}
-    )
-    references: dict[str, Any] = field(
-        default_factory=lambda: {
-            "font_name": "宋体",
-            "font_size_pt": 10.5,
-            "alignment": "justify",
-            "line_spacing": 20.0,
-            "hanging_indent_cm": 0.74,
-        }
-    )
+    title_styles: dict[str, Any] = field(default_factory=guideline_title_styles)
+    body_styles: dict[str, Any] = field(default_factory=guideline_body_styles)
+    captions: dict[str, Any] = field(default_factory=guideline_caption_rules)
+    equations: dict[str, Any] = field(default_factory=guideline_equation_rules)
+    headers_footers: dict[str, Any] = field(default_factory=guideline_headers_footers)
+    toc: dict[str, Any] = field(default_factory=guideline_toc_rules)
+    citations: dict[str, Any] = field(default_factory=guideline_citation_rules)
+    references: dict[str, Any] = field(default_factory=guideline_reference_rules)
 
     def __post_init__(self) -> None:
         self._ensure_school_typography_defaults()
@@ -200,16 +78,16 @@ class FormattingSpec:
         for key in ("heading_1", "heading_2", "heading_3"):
             descriptor = self.title_styles.setdefault(key, {})
             descriptor.setdefault("font_name_ascii", "Arial")
-            descriptor.setdefault("font_name_far_east", descriptor.get("font_name", "榛戜綋"))
+            descriptor.setdefault("font_name_far_east", descriptor.get("font_name", "黑体"))
 
         body = self.body_styles.setdefault("body", {})
         body.setdefault("font_name_ascii", "Times New Roman")
-        body.setdefault("font_name_far_east", body.get("font_name", "瀹嬩綋"))
+        body.setdefault("font_name_far_east", body.get("font_name", "宋体"))
         body.setdefault("line_spacing", 1.5)
 
         abstract = self.body_styles.setdefault("abstract", {})
         abstract.setdefault("font_name_ascii", "Times New Roman")
-        abstract.setdefault("font_name_far_east", abstract.get("font_name", "瀹嬩綋"))
+        abstract.setdefault("font_name_far_east", abstract.get("font_name", "宋体"))
         abstract["line_spacing"] = 20.0
 
         english_abstract = self.body_styles.setdefault("english_abstract", {})
@@ -220,14 +98,22 @@ class FormattingSpec:
         for key in ("figure", "table"):
             descriptor = self.captions.setdefault(key, {})
             descriptor.setdefault("font_name_ascii", "Times New Roman")
-            descriptor.setdefault("font_name_far_east", descriptor.get("font_name", "瀹嬩綋"))
+            descriptor.setdefault("font_name_far_east", descriptor.get("font_name", "宋体"))
+
+        table_note = self.captions.setdefault("table_note", {})
+        table_note.setdefault("font_name_ascii", "Times New Roman")
+        table_note.setdefault("font_name_far_east", table_note.get("font_name", "宋体"))
 
         self.references.setdefault("font_name_ascii", "Times New Roman")
-        self.references.setdefault("font_name_far_east", self.references.get("font_name", "瀹嬩綋"))
+        self.references.setdefault("font_name_far_east", self.references.get("font_name", "宋体"))
+
+        footnote = self.body_styles.setdefault("footnote", {})
+        footnote.setdefault("font_name_ascii", "Times New Roman")
+        footnote.setdefault("font_name_far_east", footnote.get("font_name", "宋体"))
 
     @classmethod
     def empty(cls) -> "FormattingSpec":
-        return cls()
+        return cls.from_dict(guideline_default_payload())
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -395,6 +281,7 @@ class ProcessReport:
     anonymization_actions: list[str] = field(default_factory=list)
     blocking_issues: list[str] = field(default_factory=list)
     unresolved_items: list[str] = field(default_factory=list)
+    guideline_findings: list[str] = field(default_factory=list)
     document_map: DocumentMap | None = None
     html_report_path: str | None = None
     created_at: str = field(default_factory=utc_now_iso)
@@ -413,6 +300,7 @@ class ProcessReport:
         anonymization_actions: list[str] | None = None,
         blocking_issues: list[str] | None = None,
         unresolved_items: list[str] | None = None,
+        guideline_findings: list[str] | None = None,
         document_map: DocumentMap | None = None,
     ) -> "ProcessReport":
         return cls(
@@ -428,6 +316,7 @@ class ProcessReport:
             anonymization_actions=anonymization_actions or [],
             blocking_issues=blocking_issues or [],
             unresolved_items=unresolved_items or [],
+            guideline_findings=guideline_findings or [],
             document_map=document_map,
         )
 
@@ -445,6 +334,7 @@ class ProcessReport:
             "anonymization_actions": self.anonymization_actions,
             "blocking_issues": self.blocking_issues,
             "unresolved_items": self.unresolved_items,
+            "guideline_findings": self.guideline_findings,
             "document_map": self.document_map.to_dict() if self.document_map else None,
             "html_report_path": self.html_report_path,
             "created_at": self.created_at,
@@ -490,6 +380,7 @@ class PreflightResult:
     issues: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    guideline_findings: list[str] = field(default_factory=list)
     blocking_dependencies: list[DependencyStatus] = field(default_factory=list)
     detected_map: DocumentMap | None = None
 

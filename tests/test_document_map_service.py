@@ -1,13 +1,26 @@
 from pathlib import Path
 
 from docx import Document
+import pytest
 
 from thesis_formatter.services.document_map_service import DocumentMapService
 
 
+def _resolve_real_sample_path() -> Path | None:
+    test_file = Path(__file__).resolve()
+    candidates = [
+        test_file.parents[4] / "菜籽油热处理过程中甘油三酯的组学变化研究.docx",
+        test_file.parents[3] / "tmp" / "source-thesis.docx",
+        test_file.parents[3] / "output" / "doc" / "real-run" / "菜籽油热处理过程中甘油三酯的组学变化研究-formatted.docx",
+    ]
+    return next((path for path in candidates if path.exists()), None)
+
+
 def test_document_map_service_detects_sections_from_real_sample():
     service = DocumentMapService()
-    sample_path = next(Path("..").glob("*.docx"))
+    sample_path = _resolve_real_sample_path()
+    if sample_path is None:
+        pytest.skip("No real sample thesis document is available in this workspace.")
 
     document_map = service.detect(sample_path)
     labels = [section.label for section in document_map.sections]

@@ -131,3 +131,23 @@ def test_preflight_warns_about_high_risk_sections_for_blind_review(tmp_path):
     assert result.ready
     assert any("致谢" in item for item in result.warnings)
     assert any("作者简历" in item for item in result.warnings)
+
+
+def test_preflight_reports_content_findings_without_blocking_format_only_run(tmp_path):
+    source = tmp_path / "content_sample.docx"
+    output = tmp_path / "content_sample_out.docx"
+    doc = Document()
+    doc.add_paragraph("摘要")
+    doc.add_paragraph("过短摘要。")
+    doc.add_paragraph("1. 引言", style="Heading 1")
+    doc.add_paragraph("正文内容。")
+    doc.add_paragraph("参考文献")
+    doc.add_paragraph("[1] 示例文献。")
+    doc.save(source)
+
+    service = PreflightService(environment_service=DummyEnvironmentService())
+    result = service.validate(str(source), str(output), "学校指南规则")
+
+    assert result.ready is True
+    assert any("摘要字数" in item for item in result.guideline_findings)
+    assert any("结论及主要创新点" in item for item in result.guideline_findings)

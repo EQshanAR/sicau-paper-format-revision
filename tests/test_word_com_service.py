@@ -438,3 +438,18 @@ def test_figure_caption_translation_and_chapter_number_helpers():
         == "(A) VIP analysis of differential metabolites in rapeseed oil at 12-24h; "
         "(B) Bubble plot of unsaturation levels of differential lipid chains at 12-24h"
     )
+
+
+def test_collect_guideline_findings_from_records_is_report_only():
+    service = WordCOMService()
+    spec = FormattingSpec.empty()
+    records = [
+        make_record(1, "摘要", style_name="标题 1"),
+        make_record(2, "过短摘要。"),
+        make_record(3, "第一章 引言", style_name="标题 1", heading_numbers=["1"], heading_title="引言", heading_level=1),
+    ]
+
+    findings = service._collect_guideline_findings_from_records(records, spec)
+
+    assert any("摘要字数不在 500-800 字范围内" in item for item in findings)
+    assert any("结论及主要创新点" in item for item in findings)

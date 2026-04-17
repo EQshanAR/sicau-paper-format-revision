@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from thesis_formatter.models import FormattingSpec, RuleParseResult
+from thesis_formatter.school_guideline_rules import guideline_default_payload
 from thesis_formatter.utils import deep_merge
 
 
@@ -48,7 +49,7 @@ SECTION_ALIASES = {
 
 class LocalRuleParser:
     def parse(self, text: str) -> RuleParseResult:
-        spec = FormattingSpec.empty().to_dict()
+        spec = guideline_default_payload()
         normalized_text = text.strip()
         searchable_text = self._collapse_whitespace(normalized_text)
         notes: list[str] = []
@@ -168,7 +169,7 @@ class LocalRuleParser:
         for section_name in ("摘要", "目录", "正文", "参考文献", "附录", "致谢", "Abstract"):
             if section_name in text:
                 sections.append(section_name)
-        if sections:
+        if len(sections) >= 3:
             patch["sections"] = sections
         if re.search(r"(学位论文|毕业论文|硕士论文|博士论文)", text):
             patch["thesis_type"] = "graduate"

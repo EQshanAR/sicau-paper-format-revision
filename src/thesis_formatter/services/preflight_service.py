@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from docx import Document
+
 from thesis_formatter.models import EnvironmentStatus, PreflightResult
 from thesis_formatter.services.document_map_service import DocumentMapService
 from thesis_formatter.services.environment_service import EnvironmentService
@@ -32,6 +34,7 @@ class PreflightService:
         issues: list[str] = []
         warnings: list[str] = []
         notes: list[str] = []
+        guideline_findings: list[str] = []
         blocking_dependencies: list = []
 
         source = Path(document_path) if document_path else None
@@ -96,6 +99,7 @@ class PreflightService:
                 for label in missing_core:
                     warnings.append(f"未识别到学校规范要求的组成部分：{label}")
                 warnings.extend(detected_map.warnings)
+                guideline_findings.extend(self._collect_guideline_content_findings(source, detected_map))
                 if output_variant == "blind-review":
                     for label in ("学位论文答辩委员会名单", "独创性及使用授权声明", "致谢", "作者简历"):
                         if any(section.label == label for section in detected_map.sections):
@@ -116,9 +120,44 @@ class PreflightService:
             issues=issues,
             warnings=warnings,
             notes=notes,
+            guideline_findings=guideline_findings,
             blocking_dependencies=blocking_dependencies,
             detected_map=detected_map,
         )
+
+    def _collect_guideline_content_findings(self, source: Path, detected_map) -> list[str]:
+        findings: list[str] = []
+        document = Document(str(source))
+        abstract_text = self._section_text(document, detected_map, "中文摘要")
+        if abstract_text:
+            count = len("".join(ch for ch in abstract_text if not ch.isspace()))
+            if count < 500 or count > 800:
+                findings.append(f"中文摘要字数不在 500-800 字范围内，当前约 {count} 字。")
+
+        if not self._contains_conclusion_section(document):
+            findings.append("正文未识别到“结论及主要创新点”或同类结尾部分。")
+        return findings
+
+    @staticmethod
+    def _section_text(document: Document, detected_map, label: str) -> str:
+        for section in detected_map.sections:
+            if section.label != label:
+                continue
+            parts = [
+                document.paragraphs[index].text
+                for index in range(section.start_paragraph, min(section.end_paragraph + 1, len(document.paragraphs)))
+            ]
+            return "\n".join(part for part in parts if part.strip())
+        return ""
+
+    @staticmethod
+    def _contains_conclusion_section(document: Document) -> bool:
+        conclusion_tokens = ("结论", "结论与创新点", "结论及主要创新点", "结论与展望")
+        for paragraph in document.paragraphs:
+            text = paragraph.text.strip()
+            if any(token in text for token in conclusion_tokens):
+                return True
+        return False
 
     @staticmethod
     def _ready(environment: EnvironmentStatus, key: str) -> bool:

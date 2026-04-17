@@ -83,3 +83,25 @@ def test_rule_parser_handles_fixed_line_spacing_and_spacing_tokens():
     assert spec.title_styles["heading_2"]["line_spacing"] == 20.0
     assert spec.title_styles["heading_3"]["space_before_pt"] == 12.0
     assert spec.title_styles["heading_3"]["line_spacing"] == 20.0
+
+
+def test_rule_parser_uses_guideline_source_as_baseline_when_text_is_sparse():
+    parser = LocalRuleParser()
+    result = parser.parse("建议目录自动生成。")
+
+    spec = result.spec
+    assert spec.document_structure["sections"][6] == "目录"
+    assert spec.page_regimes["toc"]["number_format"] == "lower-roman"
+    assert spec.body_styles["body"]["line_spacing"] == 1.5
+    assert spec.content_rules["abstract_word_count"]["report_only"] is True
+
+
+def test_rule_parser_only_overrides_explicit_values_from_user_rule_text():
+    parser = LocalRuleParser()
+    result = parser.parse("页码置于页脚居中，目录显示三级标题。")
+
+    spec = result.spec
+    assert spec.headers_footers["page_number"]["alignment"] == "center"
+    assert spec.toc["levels"] == 3
+    assert spec.page_setup["margins_cm"]["left"] == 3.0
+    assert spec.page_regimes["body"]["number_format"] == "arabic"

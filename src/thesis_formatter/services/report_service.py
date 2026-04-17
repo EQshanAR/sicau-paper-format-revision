@@ -49,6 +49,7 @@ class ReportService:
         anonymization = self._render_list(report.anonymization_actions, "无")
         blocking = self._render_list(report.blocking_issues, "无")
         unresolved = self._render_list(report.unresolved_items, "无")
+        guideline_findings = self._render_list(report.guideline_findings, "无")
         scan = report.scan
         document_map_html = self._render_document_map(report)
 
@@ -118,6 +119,10 @@ class ReportService:
   <div class="card">
     <h2>阻塞问题</h2>
     {blocking}
+  </div>
+  <div class="card">
+    <h2>学校指南内容提示</h2>
+    {guideline_findings}
   </div>
   <div class="card">
     <h2>警告</h2>

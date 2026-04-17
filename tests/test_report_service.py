@@ -24,6 +24,7 @@ def test_report_service_writes_json_and_html(tmp_path):
         anonymization_actions=["移除文档作者属性"],
         blocking_issues=["目录尚未检测到字段"],
         unresolved_items=["请人工核对答辩委员会名单是否已匿名"],
+        guideline_findings=["中文摘要字数不在 500-800 字范围内，当前约 240 字。"],
         document_map=DocumentMap(
             sections=[
                 DetectedSection(
@@ -46,4 +47,6 @@ def test_report_service_writes_json_and_html(tmp_path):
     assert "页面与分节" in html
     assert "移除文档作者属性" in html
     assert "封面" in html
+    assert "学校指南内容提示" in html
+    assert "中文摘要字数不在 500-800 字范围内" in html
     assert "blind-review" in payload

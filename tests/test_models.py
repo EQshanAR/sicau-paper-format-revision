@@ -6,6 +6,7 @@ from thesis_formatter.models import (
     ModuleResult,
     ProcessReport,
 )
+from thesis_formatter.school_guideline_rules import guideline_default_payload
 
 
 def test_formatting_spec_defaults_follow_sichuan_agriculture_university_rules():
@@ -49,6 +50,34 @@ def test_formatting_spec_defaults_separate_western_fonts_and_use_exact_body_spac
     assert spec.references["font_name_ascii"] == "Times New Roman"
     assert spec.title_styles["heading_1"]["space_after_pt"] == 18.0
     assert spec.generated_sections == {}
+
+
+def test_guideline_default_payload_contains_school_guideline_sections_and_content_rules():
+    spec = FormattingSpec.from_dict(guideline_default_payload())
+
+    assert spec.document_structure["sections"][:5] == [
+        "封面",
+        "学位论文答辩委员会名单",
+        "中文题名页",
+        "英文题名页",
+        "独创性及使用授权声明",
+    ]
+    assert spec.page_regimes["toc"]["number_format"] == "lower-roman"
+    assert spec.page_regimes["abstract"]["number_format"] == "upper-roman"
+    assert spec.page_setup["footer_distance_cm"] == 1.5
+    assert spec.content_rules["abstract_word_count"] == {"min": 500, "max": 800, "report_only": True}
+    assert spec.content_rules["requires_conclusion_section"]["report_only"] is True
+    assert spec.captions["table_note"]["font_size_pt"] == 10.5
+
+
+def test_formatting_spec_empty_uses_guideline_source_defaults():
+    spec = FormattingSpec.empty()
+
+    assert spec.document_structure["sections"][6] == "目录"
+    assert spec.body_styles["english_abstract"]["font_name_ascii"] == "Times New Roman"
+    assert spec.references["hanging_indent_cm"] == 0.74
+    assert spec.headers_footers["page_number"]["position"] == "footer"
+    assert spec.content_rules["requires_bilingual_figure_captions"]["enabled"] is True
 
 
 def test_document_map_tracks_detection_and_user_overrides():

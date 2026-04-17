@@ -261,6 +261,16 @@ class WordCOMService:
         except Exception as exc:
             warnings.append(f"导出 DOCX XML 兜底清理失败: {exc}")
 
+        guideline_findings: list[str] = []
+        try:
+            final_document = word.Documents.Open(str(output), ReadOnly=True, AddToRecentFiles=False)
+            try:
+                guideline_findings = self._collect_guideline_findings(final_document, spec)
+            finally:
+                self._safe_close_document(final_document, False)
+        except Exception as exc:
+            warnings.append(f"学校指南内容校验失败: {exc}")
+
         return ProcessReport.create(
             source_document=str(source),
             output_document=str(output),
@@ -270,6 +280,7 @@ class WordCOMService:
             warnings=warnings,
             needs_review=review_items,
             anonymization_actions=anonymization_actions,
+            guideline_findings=guideline_findings,
             document_map=document_map,
         )
 
@@ -1299,7 +1310,7 @@ class WordCOMService:
             anchor_paragraph.Range.InsertParagraphAfter()
             inserted = document.Paragraphs.Item(toc_record.index + 1)
             inserted.Range.Text = f"{entry['text']}\t{entry['page_text']}\r"
-        self._format_manual_toc_paragraphs(document, toc_record.index + 1, toc_record.index + len(entries))
+        self._format_manual_toc_paragraphs(document, toc_record.index + 1, toc_record.index + len(entries), spec)
 
     def _collect_manual_toc_entries(
         self,
@@ -1340,21 +1351,11 @@ class WordCOMService:
             entries.append({"text": record.text, "level": level, "page_text": page_text})
         return entries
 
-    def _format_manual_toc_paragraphs(self, document, start_index: int, end_index: int) -> None:
+    def _format_manual_toc_paragraphs(self, document, start_index: int, end_index: int, spec: FormattingSpec) -> None:
         section = document.Sections(1)
         right_tab = float(section.PageSetup.PageWidth - section.PageSetup.LeftMargin - section.PageSetup.RightMargin - 6)
-        descriptor = {
-            "font_name": "宋体",
-            "font_name_ascii": "Times New Roman",
-            "font_name_far_east": "宋体",
-            "font_size_pt": 12.0,
-            "bold": False,
-            "alignment": "left",
-            "line_spacing": 20.0,
-            "space_before_pt": 0.0,
-            "space_after_pt": 0.0,
-            "first_line_chars": 0.0,
-        }
+        descriptor = self._manual_toc_descriptor(spec)
+        indent_by_level = dict(spec.toc.get("indent_by_level_cm", {}))
         for index in range(start_index, min(end_index, int(document.Paragraphs.Count)) + 1):
             paragraph = document.Paragraphs.Item(index)
             text = self._clean_text(getattr(paragraph.Range, "Text", ""))
@@ -1366,13 +1367,20 @@ class WordCOMService:
                 level = 3
             elif re.match(r"^\d+\.\d+", text):
                 level = 2
-            paragraph.LeftIndent = (level - 1) * 21.0
+            paragraph.LeftIndent = float(indent_by_level.get(level, 0.0)) * 28.3465
             paragraph.FirstLineIndent = 0
             try:
                 paragraph.Range.ParagraphFormat.TabStops.ClearAll()
                 paragraph.Range.ParagraphFormat.TabStops.Add(Position=right_tab, Alignment=2, Leader=1)
             except Exception:
                 pass
+
+    def _manual_toc_descriptor(self, spec: FormattingSpec) -> dict[str, Any]:
+        base = dict(spec.body_styles.get("abstract", spec.body_styles.get("body", {})))
+        base["alignment"] = "left"
+        base["first_line_chars"] = 0.0
+        base.setdefault("line_spacing", 20.0)
+        return base
 
     @staticmethod
     def _manual_toc_level(text: str) -> int:
@@ -1749,6 +1757,55 @@ class WordCOMService:
                 )
             )
         return records
+
+    def _collect_guideline_findings(self, document, spec: FormattingSpec) -> list[str]:
+        records = self._collect_paragraph_records(document)
+        return self._collect_guideline_findings_from_records(records, spec)
+
+    def _collect_guideline_findings_from_records(
+        self,
+        records: list[ParagraphRecord],
+        spec: FormattingSpec,
+    ) -> list[str]:
+        findings: list[str] = []
+        content_rules = spec.content_rules or {}
+        markers = self._find_structure_markers_from_records(records)
+
+        abstract_rule = content_rules.get("abstract_word_count", {})
+        if abstract_rule.get("report_only") and markers.get("abstract") is not None:
+            abstract_text = self._collect_section_body_text(records, markers["abstract"], markers)
+            abstract_count = len("".join(ch for ch in abstract_text if not ch.isspace()))
+            if abstract_count and (abstract_count < abstract_rule.get("min", 0) or abstract_count > abstract_rule.get("max", 10**9)):
+                findings.append(f"中文摘要字数不在 500-800 字范围内，当前约 {abstract_count} 字。")
+
+        conclusion_rule = content_rules.get("requires_conclusion_section", {})
+        if conclusion_rule.get("report_only") and not self._has_conclusion_heading(records):
+            findings.append("正文未识别到“结论及主要创新点”或同类结尾部分。")
+
+        return findings
+
+    @staticmethod
+    def _collect_section_body_text(
+        records: list[ParagraphRecord],
+        section_start: ParagraphRecord,
+        markers: dict[str, ParagraphRecord | None],
+    ) -> str:
+        stop_indexes = [
+            marker.index
+            for key, marker in markers.items()
+            if marker is not None and marker.index > section_start.index and key != "title"
+        ]
+        stop_index = min(stop_indexes) if stop_indexes else len(records) + 1
+        parts = [record.text for record in records if section_start.index < record.index < stop_index]
+        return "\n".join(parts)
+
+    @staticmethod
+    def _has_conclusion_heading(records: list[ParagraphRecord]) -> bool:
+        conclusion_tokens = ("结论", "结论与创新点", "结论及主要创新点", "结论与展望")
+        for record in records:
+            if any(token in record.text for token in conclusion_tokens):
+                return True
+        return False
 
     def _find_structure_markers(
         self,

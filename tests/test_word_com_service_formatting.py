@@ -142,6 +142,22 @@ def test_abstract_keyword_descriptor_clears_first_line_indent_and_left_aligns():
     assert en["font_name_ascii"] == "Times New Roman"
 
 
+def test_manual_toc_descriptor_uses_spec_values_not_hardcoded():
+    service = WordCOMService()
+    spec = FormattingSpec.empty()
+    spec.body_styles["abstract"]["font_name"] = "仿宋"
+    spec.body_styles["abstract"]["font_name_far_east"] = "仿宋"
+    spec.body_styles["abstract"]["line_spacing"] = 24.0
+
+    descriptor = service._manual_toc_descriptor(spec)
+
+    assert descriptor["font_name"] == "仿宋"
+    assert descriptor["font_name_far_east"] == "仿宋"
+    assert descriptor["line_spacing"] == 24.0
+    assert descriptor["alignment"] == "left"
+    assert descriptor["first_line_chars"] == 0.0
+
+
 def test_normalize_keyword_paragraph_indents_in_docx_removes_first_line_indent(tmp_path):
     service = WordCOMService()
     path = Path(tmp_path) / "keywords.docx"
