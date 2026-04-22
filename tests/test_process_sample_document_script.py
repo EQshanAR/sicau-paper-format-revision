@@ -10,3 +10,4 @@ def test_process_sample_document_script_exists_and_documents_required_arguments(
     assert "--output-dir" in text
     assert "WordCOMService" in text
     assert "FormattingSpec.empty()" in text
+    assert "shutdown()" in text

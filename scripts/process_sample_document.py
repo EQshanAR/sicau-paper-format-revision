@@ -24,16 +24,19 @@ def main() -> int:
     output_pdf = output_dir / f"{args.name}.pdf"
 
     service = WordCOMService()
-    spec = FormattingSpec.empty()
-    report = service.process_document(source, output_docx, spec)
-    service.export_pdf(output_docx, output_pdf)
+    try:
+        spec = FormattingSpec.empty()
+        report = service.process_document(source, output_docx, spec)
+        service.export_pdf(output_docx, output_pdf)
 
-    print(f"OUTPUT_DOCX={output_docx}")
-    print(f"OUTPUT_PDF={output_pdf}")
-    print(f"WARNINGS={report.warnings}")
-    print(f"GUIDELINE_FINDINGS={report.guideline_findings}")
-    print(f"AUDIT_FINDINGS={getattr(report, 'audit_findings', [])}")
-    return 0 if not report.warnings else 1
+        print(f"OUTPUT_DOCX={output_docx}")
+        print(f"OUTPUT_PDF={output_pdf}")
+        print(f"WARNINGS={report.warnings}")
+        print(f"GUIDELINE_FINDINGS={report.guideline_findings}")
+        print(f"AUDIT_FINDINGS={getattr(report, 'audit_findings', [])}")
+        return 0 if not report.warnings else 1
+    finally:
+        service.shutdown()
 
 
 if __name__ == "__main__":

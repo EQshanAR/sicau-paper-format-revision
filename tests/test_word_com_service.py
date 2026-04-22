@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from thesis_formatter.models import DetectedSection, DocumentMap, FormattingSpec
@@ -381,6 +383,37 @@ def test_ensure_front_matter_section_boundaries_inserts_missing_toc_abstract_and
     assert inserted == [
         (abstract.paragraph, 2),
         (english.paragraph, 3),
+    ]
+
+
+def test_finalize_front_matter_section_boundaries_reopens_output_and_reapplies_headers():
+    service = WordCOMService()
+    document = object()
+    calls: list[tuple[str, object]] = []
+
+    class FakeDocuments:
+        def Open(self, path, ReadOnly=False, AddToRecentFiles=False):
+            calls.append(("open", (path, ReadOnly, AddToRecentFiles)))
+            return document
+
+    class FakeWord:
+        Documents = FakeDocuments()
+
+    spec = FormattingSpec.empty()
+    service._open_word = lambda: FakeWord()
+    service._repair_front_matter_section_boundaries = lambda doc, document_map=None: calls.append(
+        ("repair", (doc, document_map))
+    )
+    service._apply_headers_footers = lambda doc, headers: calls.append(("headers", headers))
+    service._safe_close_document = lambda doc, save_changes: calls.append(("close", (doc, save_changes)))
+
+    service._finalize_front_matter_section_boundaries(Path("out.docx"), spec)
+
+    assert calls == [
+        ("open", ("out.docx", False, False)),
+        ("repair", (document, None)),
+        ("headers", spec.headers_footers),
+        ("close", (document, True)),
     ]
 
 

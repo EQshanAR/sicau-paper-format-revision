@@ -262,6 +262,10 @@ class WordCOMService:
             self._normalize_generated_paragraphs_in_docx(output)
         except Exception as exc:
             warnings.append(f"导出 DOCX XML 兜底清理失败: {exc}")
+        try:
+            self._finalize_front_matter_section_boundaries(output, spec, document_map=document_map)
+        except Exception as exc:
+            warnings.append(f"输出分节收尾修复失败: {exc}")
 
         audit_findings: list[str] = []
         try:
@@ -317,6 +321,23 @@ class WordCOMService:
         finally:
             if document is not None:
                 self._safe_close_document(document, False)
+
+    def _finalize_front_matter_section_boundaries(
+        self,
+        output_path: Path,
+        spec: FormattingSpec,
+        *,
+        document_map: DocumentMap | None = None,
+    ) -> None:
+        word = self._open_word()
+        document = None
+        try:
+            document = word.Documents.Open(str(output_path), ReadOnly=False, AddToRecentFiles=False)
+            self._repair_front_matter_section_boundaries(document, document_map=document_map)
+            self._apply_headers_footers(document, spec.headers_footers)
+        finally:
+            if document is not None:
+                self._safe_close_document(document, True)
 
     def shutdown(self) -> None:
         if self._word_app is not None:
