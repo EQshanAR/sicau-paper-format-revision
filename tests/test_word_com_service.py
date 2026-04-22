@@ -85,6 +85,37 @@ class FakeReferenceDocument:
         raise KeyError(alias)
 
 
+class FakeInfoRange:
+    def __init__(self, text: str, page_number: int) -> None:
+        self.Text = text
+        self._page_number = page_number
+
+    def Information(self, _kind: int) -> int:
+        return self._page_number
+
+
+class FakeInfoParagraph:
+    def __init__(self, text: str, page_number: int) -> None:
+        self.Range = FakeInfoRange(text, page_number)
+
+
+class FakeInfoParagraphCollection:
+    def __init__(self, paragraphs: list[FakeInfoParagraph]) -> None:
+        self._paragraphs = paragraphs
+        self.Count = len(paragraphs)
+
+    def __iter__(self):
+        return iter(self._paragraphs)
+
+    def Item(self, index: int) -> FakeInfoParagraph:
+        return self._paragraphs[index - 1]
+
+
+class FakeInfoDocument:
+    def __init__(self, paragraphs: list[FakeInfoParagraph]) -> None:
+        self.Paragraphs = FakeInfoParagraphCollection(paragraphs)
+
+
 def make_record(
     index: int,
     text: str,
@@ -453,3 +484,44 @@ def test_collect_guideline_findings_from_records_is_report_only():
 
     assert any("摘要字数不在 500-800 字范围内" in item for item in findings)
     assert any("结论及主要创新点" in item for item in findings)
+
+
+def test_ensure_manual_toc_abstract_page_boundary_inserts_break_before_abstract_heading():
+    service = WordCOMService()
+    paragraphs = [
+        FakeInfoParagraph("目录", 1),
+        FakeInfoParagraph("摘要\tI", 1),
+        FakeInfoParagraph("3.1 热处理菜籽油中的脂质成分变化\t8", 1),
+        FakeInfoParagraph("摘要", 1),
+        FakeInfoParagraph("油脂热氧化会重构分子组成。", 2),
+    ]
+    document = FakeInfoDocument(paragraphs)
+    inserted: list[tuple[FakeInfoParagraph, int | None]] = []
+    service._insert_section_break_before = lambda paragraph, *, paragraph_index=None: inserted.append(
+        (paragraph, paragraph_index)
+    )
+
+    service._ensure_manual_toc_abstract_page_boundary(document, 3)
+
+    assert inserted == [(paragraphs[3], 4)]
+
+
+def test_ensure_manual_toc_abstract_page_boundary_uses_actual_abstract_marker_when_last_toc_index_overshoots():
+    service = WordCOMService()
+    paragraphs = [
+        FakeInfoParagraph("目录", 1),
+        FakeInfoParagraph("摘要\tI", 1),
+        FakeInfoParagraph("Abstract\tII", 1),
+        FakeInfoParagraph("第一章 引言\t1", 1),
+        FakeInfoParagraph("摘要", 1),
+        FakeInfoParagraph("油脂热氧化会重构分子组成。", 2),
+    ]
+    document = FakeInfoDocument(paragraphs)
+    inserted: list[tuple[FakeInfoParagraph, int | None]] = []
+    service._insert_section_break_before = lambda paragraph, *, paragraph_index=None: inserted.append(
+        (paragraph, paragraph_index)
+    )
+
+    service._ensure_manual_toc_abstract_page_boundary(document, 5)
+
+    assert inserted == [(paragraphs[4], 5)]

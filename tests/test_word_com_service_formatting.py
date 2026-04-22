@@ -342,3 +342,41 @@ def test_normalize_generated_paragraphs_in_docx_fixes_toc_entries_section_carrie
         assert drawing_ind.get(qn("firstLine")) in {None, "0"}
         assert drawing_ind.get(qn("firstLineChars")) in {None, "0"}
         assert drawing_jc.get(qn("val")) == "center"
+
+
+def test_normalize_generated_paragraphs_in_docx_preserves_sectpr_on_existing_toc_entry(tmp_path):
+    service = WordCOMService()
+    path = Path(tmp_path) / "generated-sectpr.docx"
+    document = Document()
+    document.add_paragraph("目录")
+    document.add_paragraph("摘要\tI")
+    document.add_paragraph("摘要")
+    document.save(path)
+
+    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ns = {"w": namespace}
+
+    def qn(tag: str) -> str:
+        return f"{{{namespace}}}{tag}"
+
+    with ZipFile(path, "a") as zf:
+        root = ET.fromstring(zf.read("word/document.xml"))
+        paragraphs = root.findall(".//w:body/w:p", ns)
+        toc_entry_ppr = ET.SubElement(paragraphs[1], qn("pPr"))
+        ind = ET.SubElement(toc_entry_ppr, qn("ind"))
+        ind.set(qn("firstLine"), "480")
+        ind.set(qn("firstLineChars"), "200")
+        sectpr = ET.SubElement(toc_entry_ppr, qn("sectPr"))
+        ET.SubElement(sectpr, qn("pgNumType")).set(qn("fmt"), "upperRoman")
+        zf.writestr("word/document.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))
+
+    service._normalize_generated_paragraphs_in_docx(path)
+
+    with ZipFile(path) as zf:
+        root = ET.fromstring(zf.read("word/document.xml"))
+        paragraphs = root.findall(".//w:body/w:p", ns)
+        toc_entry_ppr = paragraphs[1].find("w:pPr", ns)
+        sectpr = toc_entry_ppr.find("w:sectPr", ns)
+        pgnum = sectpr.find("w:pgNumType", ns)
+        assert sectpr is not None
+        assert pgnum is not None

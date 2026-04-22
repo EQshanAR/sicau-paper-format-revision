@@ -204,7 +204,7 @@ class WordCOMService:
             module_results.append(self._build_module_result(document, base_name, "图表与公式", "已处理题注与公式段落。"))
 
             self._apply_headers_footers(document, spec.headers_footers)
-            self._refresh_toc(document, spec.toc)
+            self._refresh_toc(document, spec)
             self._strip_leading_page_breaks_from_structural_paragraphs(document, document_map=document_map)
             self._rebuild_required_section_breaks(document, document_map=document_map)
             self._ensure_front_matter_section_boundaries(document, document_map=document_map)
@@ -1262,12 +1262,13 @@ class WordCOMService:
             starting_number=starting_number,
         )
 
-    def _refresh_toc(self, document, toc_spec: dict[str, Any]) -> None:
+    def _refresh_toc(self, document, spec: FormattingSpec) -> None:
+        toc_spec = spec.toc
         if not toc_spec.get("enabled", True):
             return
-        self._rewrite_manual_toc(document, toc_spec)
+        self._rewrite_manual_toc(document, toc_spec, spec)
 
-    def _rewrite_manual_toc(self, document, toc_spec: dict[str, Any]) -> None:
+    def _rewrite_manual_toc(self, document, toc_spec: dict[str, Any], spec: FormattingSpec) -> None:
         records = self._collect_paragraph_records(document)
         markers = self._find_structure_markers(records)
         toc_record = markers.get("toc")
@@ -1311,6 +1312,25 @@ class WordCOMService:
             inserted = document.Paragraphs.Item(toc_record.index + 1)
             inserted.Range.Text = f"{entry['text']}\t{entry['page_text']}\r"
         self._format_manual_toc_paragraphs(document, toc_record.index + 1, toc_record.index + len(entries), spec)
+        self._ensure_manual_toc_abstract_page_boundary(document, toc_record.index + len(entries))
+
+    def _ensure_manual_toc_abstract_page_boundary(self, document, last_toc_index: int) -> None:
+        records = self._collect_paragraph_records(document)
+        markers = self._find_structure_markers(records)
+        abstract_record = markers.get("abstract")
+        toc_record = markers.get("toc")
+        if abstract_record is None or toc_record is None or abstract_record.index <= toc_record.index:
+            return
+
+        actual_last_toc_index = abstract_record.index - 1
+        if actual_last_toc_index < toc_record.index:
+            actual_last_toc_index = toc_record.index
+        abstract_paragraph = abstract_record.paragraph
+
+        toc_section = self._paragraph_section_number(document.Paragraphs.Item(actual_last_toc_index))
+        abstract_section = self._paragraph_section_number(abstract_paragraph)
+        if toc_section == abstract_section:
+            self._insert_section_break_before(abstract_paragraph, paragraph_index=abstract_record.index)
 
     def _collect_manual_toc_entries(
         self,
