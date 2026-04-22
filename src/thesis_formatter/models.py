@@ -282,6 +282,7 @@ class ProcessReport:
     blocking_issues: list[str] = field(default_factory=list)
     unresolved_items: list[str] = field(default_factory=list)
     guideline_findings: list[str] = field(default_factory=list)
+    audit_findings: list[str] = field(default_factory=list)
     document_map: DocumentMap | None = None
     html_report_path: str | None = None
     created_at: str = field(default_factory=utc_now_iso)
@@ -301,6 +302,7 @@ class ProcessReport:
         blocking_issues: list[str] | None = None,
         unresolved_items: list[str] | None = None,
         guideline_findings: list[str] | None = None,
+        audit_findings: list[str] | None = None,
         document_map: DocumentMap | None = None,
     ) -> "ProcessReport":
         return cls(
@@ -317,6 +319,7 @@ class ProcessReport:
             blocking_issues=blocking_issues or [],
             unresolved_items=unresolved_items or [],
             guideline_findings=guideline_findings or [],
+            audit_findings=audit_findings or [],
             document_map=document_map,
         )
 
@@ -335,6 +338,7 @@ class ProcessReport:
             "blocking_issues": self.blocking_issues,
             "unresolved_items": self.unresolved_items,
             "guideline_findings": self.guideline_findings,
+            "audit_findings": self.audit_findings,
             "document_map": self.document_map.to_dict() if self.document_map else None,
             "html_report_path": self.html_report_path,
             "created_at": self.created_at,

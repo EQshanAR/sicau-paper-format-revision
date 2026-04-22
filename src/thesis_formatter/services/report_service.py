@@ -50,6 +50,14 @@ class ReportService:
         blocking = self._render_list(report.blocking_issues, "无")
         unresolved = self._render_list(report.unresolved_items, "无")
         guideline_findings = self._render_list(report.guideline_findings, "无")
+        audit_findings = (
+            "<div class=\"card\">"
+            "<h2>输出格式审计</h2>"
+            f"{self._render_list(report.audit_findings, '无')}"
+            "</div>"
+            if report.audit_findings
+            else ""
+        )
         scan = report.scan
         document_map_html = self._render_document_map(report)
 
@@ -124,6 +132,7 @@ class ReportService:
     <h2>学校指南内容提示</h2>
     {guideline_findings}
   </div>
+  {audit_findings}
   <div class="card">
     <h2>警告</h2>
     {warnings}

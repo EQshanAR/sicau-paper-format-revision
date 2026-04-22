@@ -12,6 +12,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from thesis_formatter.config import ensure_app_dirs, work_dir
 from thesis_formatter.models import DocumentMap, DocumentScanResult, FormattingSpec, ModuleResult, ProcessReport
+from thesis_formatter.services.output_audit_service import OutputAuditService
 from thesis_formatter.services.preview_service import PreviewService
 
 try:
@@ -262,6 +263,12 @@ class WordCOMService:
         except Exception as exc:
             warnings.append(f"导出 DOCX XML 兜底清理失败: {exc}")
 
+        audit_findings: list[str] = []
+        try:
+            audit_findings = OutputAuditService().audit_docx(output)
+        except Exception as exc:
+            warnings.append(f"输出审计失败: {exc}")
+
         guideline_findings: list[str] = []
         try:
             final_document = word.Documents.Open(str(output), ReadOnly=True, AddToRecentFiles=False)
@@ -282,6 +289,7 @@ class WordCOMService:
             needs_review=review_items,
             anonymization_actions=anonymization_actions,
             guideline_findings=guideline_findings,
+            audit_findings=audit_findings,
             document_map=document_map,
         )
 

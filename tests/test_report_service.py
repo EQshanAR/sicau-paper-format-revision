@@ -50,3 +50,20 @@ def test_report_service_writes_json_and_html(tmp_path):
     assert "学校指南内容提示" in html
     assert "中文摘要字数不在 500-800 字范围内" in html
     assert "blind-review" in payload
+
+
+def test_report_service_renders_output_audit_findings(tmp_path):
+    service = ReportService(directory=tmp_path)
+    report = ProcessReport.create(
+        source_document="source.docx",
+        output_document="output.docx",
+        scan=DocumentScanResult(source_path="source.docx", format="docx"),
+        module_results=[],
+        audit_findings=["目录与中文摘要未形成独立分节，可能导致目录尾页与摘要混页。"],
+    )
+
+    _, html_path = service.save(report)
+    html = html_path.read_text(encoding="utf-8")
+
+    assert "输出格式审计" in html
+    assert "目录与中文摘要未形成独立分节" in html
