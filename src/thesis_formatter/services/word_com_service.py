@@ -208,6 +208,7 @@ class WordCOMService:
             self._strip_leading_page_breaks_from_structural_paragraphs(document, document_map=document_map)
             self._rebuild_required_section_breaks(document, document_map=document_map)
             self._ensure_front_matter_section_boundaries(document, document_map=document_map)
+            self._repair_front_matter_section_boundaries(document, document_map=document_map)
             self._apply_headers_footers(document, spec.headers_footers)
             document.Save()
             module_results.append(self._build_module_result(document, base_name, "页眉页脚与目录", "已按分节更新页眉页脚与页码。"))
@@ -2353,6 +2354,14 @@ class WordCOMService:
         *,
         document_map: DocumentMap | None = None,
     ) -> None:
+        self._repair_front_matter_section_boundaries(document, document_map=document_map)
+
+    def _repair_front_matter_section_boundaries(
+        self,
+        document,
+        *,
+        document_map: DocumentMap | None = None,
+    ) -> None:
         records = self._collect_paragraph_records(document)
         markers = self._find_structure_markers(records, document_map=document_map)
         toc = markers.get("toc")
@@ -2372,7 +2381,7 @@ class WordCOMService:
         if abstract is not None and english_abstract is not None:
             abstract_section = self._paragraph_section_number(abstract.paragraph)
             english_section = self._paragraph_section_number(english_abstract.paragraph)
-            if abstract_section == english_section:
+            if english_section <= abstract_section:
                 self._insert_section_break_before(english_abstract.paragraph, paragraph_index=english_abstract.index)
 
     def _remove_break_paragraphs_before_index(self, document, index: int) -> None:

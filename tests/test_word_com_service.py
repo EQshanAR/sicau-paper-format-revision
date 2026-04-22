@@ -345,6 +345,45 @@ def test_find_structure_markers_ignores_toc_reference_entry_when_locating_refere
     assert markers["references"] is records[5]
 
 
+def test_ensure_front_matter_section_boundaries_inserts_missing_toc_abstract_and_english_breaks():
+    service = WordCOMService()
+    toc = make_record(1, "\u76ee\u5f55", style_name="\u6807\u9898 1")
+    abstract = make_record(2, "\u6458\u8981", style_name="\u6807\u9898 1")
+    english = make_record(3, "Abstract", style_name="Heading 1")
+    records = [toc, abstract, english]
+    sections = {
+        id(toc.paragraph): 1,
+        id(abstract.paragraph): 1,
+        id(english.paragraph): 1,
+    }
+    inserted: list[tuple[object, int | None]] = []
+
+    class FakeBoundaryDocument:
+        pass
+
+    document = FakeBoundaryDocument()
+    service._collect_paragraph_records = lambda _document: records
+    service._find_structure_markers = lambda _records, document_map=None: {
+        "toc": toc,
+        "abstract": abstract,
+        "english_abstract": english,
+    }
+    service._paragraph_section_number = lambda paragraph: sections[id(paragraph)]
+
+    def insert_break(paragraph, *, paragraph_index=None):
+        inserted.append((paragraph, paragraph_index))
+        sections[id(paragraph)] = max(sections.values()) + 1
+
+    service._insert_section_break_before = insert_break
+
+    service._ensure_front_matter_section_boundaries(document)
+
+    assert inserted == [
+        (abstract.paragraph, 2),
+        (english.paragraph, 3),
+    ]
+
+
 def test_section_break_targets_include_only_toc_abstract_and_body_sections():
     service = WordCOMService()
     records = [
