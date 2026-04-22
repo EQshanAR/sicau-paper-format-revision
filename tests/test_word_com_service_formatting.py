@@ -419,3 +419,23 @@ def test_normalize_generated_paragraphs_preserves_existing_section_properties_on
         assert sectpr is not None
         assert pgnum.get(qn("fmt")) == "lowerRoman"
         assert pgnum.get(qn("start")) == "1"
+
+
+def test_normalize_generated_paragraphs_is_idempotent_for_toc_and_front_matter(tmp_path):
+    service = WordCOMService()
+    path = Path(tmp_path) / "idempotent.docx"
+    document = Document()
+    document.add_paragraph("\u76ee\u5f55")
+    document.add_paragraph("\u6458\u8981\tI")
+    document.add_paragraph("Abstract\tII")
+    document.add_paragraph("\u6458\u8981")
+    document.add_paragraph("Abstract")
+    document.add_paragraph("\u7b2c\u4e00\u7ae0 \u5f15\u8a00")
+    document.save(path)
+
+    service._normalize_generated_paragraphs_in_docx(path)
+    first_xml = ZipFile(path).read("word/document.xml")
+    service._normalize_generated_paragraphs_in_docx(path)
+    second_xml = ZipFile(path).read("word/document.xml")
+
+    assert first_xml == second_xml
