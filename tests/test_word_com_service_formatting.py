@@ -380,3 +380,42 @@ def test_normalize_generated_paragraphs_in_docx_preserves_sectpr_on_existing_toc
         pgnum = sectpr.find("w:pgNumType", ns)
         assert sectpr is not None
         assert pgnum is not None
+
+
+def test_normalize_generated_paragraphs_preserves_existing_section_properties_on_toc_entry(tmp_path):
+    service = WordCOMService()
+    path = Path(tmp_path) / "toc-sectpr.docx"
+    document = Document()
+    document.add_paragraph("\u76ee\u5f55")
+    document.add_paragraph("\u6458\u8981\tI")
+    document.add_paragraph("\u6458\u8981")
+    document.save(path)
+
+    namespace = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ns = {"w": namespace}
+
+    def qn(tag: str) -> str:
+        return f"{{{namespace}}}{tag}"
+
+    with ZipFile(path, "a") as zf:
+        root = ET.fromstring(zf.read("word/document.xml"))
+        paragraphs = root.findall(".//w:body/w:p", ns)
+        ppr = ET.SubElement(paragraphs[1], qn("pPr"))
+        ET.SubElement(ppr, qn("ind")).set(qn("firstLine"), "480")
+        sectpr = ET.SubElement(ppr, qn("sectPr"))
+        pgnum = ET.SubElement(sectpr, qn("pgNumType"))
+        pgnum.set(qn("fmt"), "lowerRoman")
+        pgnum.set(qn("start"), "1")
+        zf.writestr("word/document.xml", ET.tostring(root, encoding="utf-8", xml_declaration=True))
+
+    service._normalize_generated_paragraphs_in_docx(path)
+
+    with ZipFile(path) as zf:
+        root = ET.fromstring(zf.read("word/document.xml"))
+        paragraphs = root.findall(".//w:body/w:p", ns)
+        ppr = paragraphs[1].find("w:pPr", ns)
+        sectpr = ppr.find("w:sectPr", ns)
+        pgnum = sectpr.find("w:pgNumType", ns)
+        assert sectpr is not None
+        assert pgnum.get(qn("fmt")) == "lowerRoman"
+        assert pgnum.get(qn("start")) == "1"
