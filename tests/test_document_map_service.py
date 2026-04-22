@@ -67,3 +67,43 @@ def test_document_map_service_detects_appendix_and_acknowledgements_in_synthetic
     assert "appendix" in keys
     assert "resume" in keys
     assert "封面" not in document_map.missing_sections
+
+
+def test_document_map_detects_new_thesis_without_toc(tmp_path):
+    path = tmp_path / "new-no-toc.docx"
+    document = Document()
+    document.add_paragraph("摘要")
+    document.add_paragraph("本文研究菜籽油热氧化。")
+    document.add_paragraph("Abstract")
+    document.add_paragraph("This study investigates rapeseed oil.")
+    document.add_paragraph("第一章 引言")
+    document.add_paragraph("正文开始。")
+    document.add_paragraph("参考文献")
+    document.add_paragraph("[1] Example reference.")
+    document.save(path)
+
+    result = DocumentMapService().detect(path)
+    labels = [section.label for section in result.sections]
+
+    assert "中文摘要" in labels
+    assert "英文摘要" in labels
+    assert "论文正文" in labels
+    assert "参考文献" in labels
+
+
+def test_document_map_detects_reference_heading_with_suffix(tmp_path):
+    path = tmp_path / "new-reference-suffix.docx"
+    document = Document()
+    document.add_paragraph("中文摘要")
+    document.add_paragraph("Abstract")
+    document.add_paragraph("第1章 绪论")
+    document.add_paragraph("主要内容。")
+    document.add_paragraph("参考文献 References")
+    document.add_paragraph("[1] Example reference.")
+    document.save(path)
+
+    result = DocumentMapService().detect(path)
+    labels = [section.label for section in result.sections]
+
+    assert "中文摘要" in labels
+    assert "参考文献" in labels

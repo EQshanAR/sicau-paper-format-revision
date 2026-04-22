@@ -28,6 +28,16 @@ SECTION_DEFINITIONS = [
 
 
 LABEL_BY_KEY = dict(SECTION_DEFINITIONS)
+KEY_BY_LABEL = {label: key for key, label in SECTION_DEFINITIONS}
+SECTION_ALIASES = {
+    "目录": {"目录"},
+    "中文摘要": {"摘要", "摘要：", "中文摘要"},
+    "英文摘要": {"abstract", "英文摘要"},
+    "参考文献": {"参考文献", "参考文献references", "references"},
+    "致谢": {"致谢"},
+    "作者简历": {"作者简历", "作者简介", "作者简历及在学期间成果"},
+}
+PREFIX_ALIAS_LABELS = {"参考文献", "作者简历"}
 
 
 class DocumentMapService:
@@ -112,6 +122,12 @@ class DocumentMapService:
 
     def _match_named_section(self, text: str, style_name: str) -> tuple[str, str, float] | None:
         lowered = text.lower()
+        normalized = self._normalize_text(text).lower()
+        for label, aliases in SECTION_ALIASES.items():
+            if normalized in aliases or (
+                label in PREFIX_ALIAS_LABELS and any(normalized.startswith(alias) for alias in aliases)
+            ):
+                return (KEY_BY_LABEL[label], label, 0.95)
         if text == "目录":
             return ("toc", "目录", 0.99)
         if text in {"摘要", "摘要："}:
