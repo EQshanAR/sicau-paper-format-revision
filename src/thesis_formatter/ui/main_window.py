@@ -34,6 +34,7 @@ from thesis_formatter.services.rule_ingestion import RuleIngestionService
 from thesis_formatter.services.rule_parser import LocalRuleParser
 from thesis_formatter.services.template_store import TemplateStore
 from thesis_formatter.ui.environment_presenter import render_environment_html
+from thesis_formatter.ui.format_audit_panel import FormatAuditPanel
 from thesis_formatter.ui.process_wizard import ProcessWizardDialog
 
 
@@ -419,6 +420,7 @@ class MainWindow(QMainWindow):
         for label in (
             "新建处理 / New Process",
             "导入规则 / Import Rules",
+            "格式审查 / Format Audit",
             "模板库 / Templates",
             "历史报告 / Reports",
         ):
@@ -429,10 +431,12 @@ class MainWindow(QMainWindow):
         self.stack = QStackedWidget()
         self.new_process_page = NewProcessPage(self)
         self.import_rules_page = ImportRulesPage(self)
+        self.format_audit_page = FormatAuditPanel(self)
         self.template_library_page = TemplateLibraryPage(self)
         self.report_history_page = ReportHistoryPage(self)
         self.stack.addWidget(self.new_process_page)
         self.stack.addWidget(self.import_rules_page)
+        self.stack.addWidget(self.format_audit_page)
         self.stack.addWidget(self.template_library_page)
         self.stack.addWidget(self.report_history_page)
         root.addWidget(self.stack, stretch=1)
@@ -443,6 +447,7 @@ class MainWindow(QMainWindow):
     def refresh_all(self) -> None:
         self.new_process_page.refresh()
         self.import_rules_page.refresh()
+        self.format_audit_page.refresh()
         self.template_library_page.refresh()
         self.report_history_page.refresh()
 
