@@ -62,6 +62,44 @@ def test_apply_format_patches_script_writes_docx_and_changes(tmp_path):
     assert Document(output).paragraphs[0].runs[0].font.size.pt == 12.0
 
 
+def test_apply_format_patches_script_rejects_existing_changes_sidecar(tmp_path):
+    paper = Path(tmp_path) / "paper.docx"
+    output = Path(tmp_path) / "patched.docx"
+    patch_plan = Path(tmp_path) / "patch_plan.json"
+    sidecar = output.with_suffix(".changes.json")
+    document = Document()
+    document.add_paragraph("正文")
+    document.save(paper)
+    patch_plan.write_text(
+        json.dumps({"schema_version": "format-patch-plan-v1", "auto_fixable": []}),
+        encoding="utf-8",
+    )
+    sidecar.write_text("keep me", encoding="utf-8")
+
+    result = subprocess.run(
+        [
+            sys.executable,
+            "scripts/apply_format_patches.py",
+            "--paper",
+            str(paper),
+            "--patch-plan",
+            str(patch_plan),
+            "--out",
+            str(output),
+            "--no-word-com",
+        ],
+        cwd=Path(__file__).resolve().parents[1],
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+
+    assert result.returncode != 0
+    assert "already exists" in result.stderr
+    assert not output.exists()
+    assert sidecar.read_text(encoding="utf-8") == "keep me"
+
+
 def test_apply_format_patches_script_runs_with_clean_src_layout(tmp_path):
     paper = Path(tmp_path) / "paper.docx"
     output = Path(tmp_path) / "patched.docx"

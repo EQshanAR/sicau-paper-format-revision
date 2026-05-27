@@ -28,18 +28,25 @@ def write_json(path: Path, payload: object) -> None:
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+def ensure_paths_do_not_exist(*paths: Path) -> None:
+    existing = [path for path in paths if path.exists()]
+    if existing:
+        raise ValueError(f"Output path already exists: {existing[0]}")
+
+
 def main() -> int:
     args = parse_args()
     paper = Path(args.paper).resolve()
     patch_plan_path = Path(args.patch_plan).resolve()
     output = Path(args.out).resolve()
+    changes_json_path = output.with_suffix(".changes.json")
+    changes_md_path = output.with_suffix(".changes.md")
+    ensure_paths_do_not_exist(output, changes_json_path, changes_md_path)
 
     patch_plan = json.loads(patch_plan_path.read_text(encoding="utf-8"))
     service = FormatPatchApplyService(prefer_word_com=not args.no_word_com)
     changes = service.apply_patches(paper, output, patch_plan)
 
-    changes_json_path = output.with_suffix(".changes.json")
-    changes_md_path = output.with_suffix(".changes.md")
     write_json(changes_json_path, changes)
     changes_md_path.write_text(service.render_changes_markdown(changes), encoding="utf-8")
 

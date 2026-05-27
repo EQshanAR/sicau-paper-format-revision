@@ -139,12 +139,14 @@ def apply_safe_fixes(
     if source == output:
         raise ValueError("Output DOCX must be different from source DOCX.")
 
+    changes_json_path = output.with_suffix(".changes.json")
+    changes_md_path = output.with_suffix(".changes.md")
+    _ensure_paths_do_not_exist(output, changes_json_path, changes_md_path)
+
     patch_plan = read_json(patch_plan_file)
     service = FormatPatchApplyService(prefer_word_com=prefer_word_com)
     changes = service.apply_patches(source, output, patch_plan)
 
-    changes_json_path = output.with_suffix(".changes.json")
-    changes_md_path = output.with_suffix(".changes.md")
     write_json(changes_json_path, changes)
     changes_md_path.write_text(service.render_changes_markdown(changes), encoding="utf-8")
 
@@ -445,6 +447,12 @@ def _string_list(payload: object) -> list[str]:
     if not isinstance(payload, list):
         return []
     return [str(item) for item in payload]
+
+
+def _ensure_paths_do_not_exist(*paths: Path) -> None:
+    existing = [path for path in paths if path.exists()]
+    if existing:
+        raise ValueError(f"Output path already exists: {existing[0]}")
 
 
 def _html_escape(value: object) -> str:

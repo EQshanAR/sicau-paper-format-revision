@@ -13,7 +13,7 @@
 - 格式审查会生成 `audit.json`、`audit.md`、`audit.html` 和 `patch_plan.json`。
 - 审查结果区分通过、失败、跳过、依赖缺失和需要人工复核的项目。
 - 安全修复读取 `patch_plan.json`，输出新的 DOCX、`.changes.json` 和 `.changes.md`。
-- 源 DOCX 不会被覆盖，输出路径必须不同于源路径。
+- 源 DOCX 不会被覆盖，输出路径必须不同于源路径，已有输出 DOCX 或 `.changes.*` 记录会被拒绝。
 
 ## 已知限制
 

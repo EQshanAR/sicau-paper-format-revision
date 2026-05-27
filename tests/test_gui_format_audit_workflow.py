@@ -94,6 +94,37 @@ def test_apply_safe_fixes_writes_changes_and_rejects_source_overwrite(tmp_path):
     assert Document(output).paragraphs[0].runs[0].font.size.pt == 12.0
 
 
+def test_apply_safe_fixes_rejects_existing_changes_sidecar(tmp_path):
+    from thesis_formatter.ui.format_audit_panel import apply_safe_fixes, write_json
+
+    source = tmp_path / "paper.docx"
+    patch_plan_path = tmp_path / "patch_plan.json"
+    output = tmp_path / "paper.safe-fixed.docx"
+    existing_sidecar = output.with_suffix(".changes.md")
+    _make_docx(source)
+    existing_sidecar.write_text("keep me", encoding="utf-8")
+    write_json(
+        patch_plan_path,
+        {
+            "schema_version": "format-patch-plan-v1",
+            "auto_fixable": [],
+            "manual_review": [],
+            "skipped": [],
+        },
+    )
+
+    with pytest.raises(ValueError, match="already exists"):
+        apply_safe_fixes(
+            source_path=source,
+            patch_plan_path=patch_plan_path,
+            output_path=output,
+            prefer_word_com=False,
+        )
+
+    assert not output.exists()
+    assert existing_sidecar.read_text(encoding="utf-8") == "keep me"
+
+
 def test_format_audit_panel_constructs_without_visible_window(tmp_path):
     pytest.importorskip("PySide6")
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

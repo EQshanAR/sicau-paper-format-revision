@@ -46,6 +46,28 @@ def test_apply_patches_writes_new_docx_and_preserves_source(tmp_path):
     assert output_doc.paragraphs[0].runs[0].font.size.pt == 12.0
 
 
+def test_apply_patches_rejects_existing_output_docx(tmp_path):
+    source = Path(tmp_path) / "source.docx"
+    output = Path(tmp_path) / "patched.docx"
+    document = Document()
+    document.add_paragraph("source")
+    document.save(source)
+    existing = Document()
+    existing.add_paragraph("existing output")
+    existing.save(output)
+
+    patch_plan = {"schema_version": "format-patch-plan-v1", "auto_fixable": []}
+
+    try:
+        FormatPatchApplyService(prefer_word_com=False).apply_patches(source, output, patch_plan)
+    except ValueError as exc:
+        assert "already exists" in str(exc)
+    else:
+        raise AssertionError("existing output path was not rejected")
+
+    assert Document(output).paragraphs[0].text == "existing output"
+
+
 def test_apply_patches_updates_section_margin_in_new_docx(tmp_path):
     source = Path(tmp_path) / "source.docx"
     output = Path(tmp_path) / "patched.docx"

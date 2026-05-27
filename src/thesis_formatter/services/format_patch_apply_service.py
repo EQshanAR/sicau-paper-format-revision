@@ -32,6 +32,8 @@ class FormatPatchApplyService:
         output = Path(output_path)
         if source.resolve() == output.resolve():
             raise ValueError("output_path must be different from source_path")
+        if output.exists():
+            raise ValueError(f"output_path already exists: {output}")
 
         output.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, output)
